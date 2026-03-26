@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sàn Nhậu 2026 - Chốt Kèo Siêu Tốc</title>
+    <style>
+        :root { --main: #e67e22; --dark: #d35400; --bg: #fdf2e9; --error: #e74c3c; --success: #27ae60; }
+        body { background: var(--bg); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; padding: 15px; margin: 0; min-height: 100vh; }
+        .card { background: white; width: 100%; max-width: 450px; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 8px solid var(--main); align-self: flex-start; margin-top: 20px; }
+        h1 { color: var(--dark); text-align: center; margin-bottom: 5px; text-transform: uppercase; font-size: 22px; }
+        .sub { text-align: center; color: #7f8c8d; font-size: 13px; margin-bottom: 20px; }
+        
+        /* Form */
+        .form-group { margin-bottom: 15px; }
+        .form-row { display: flex; gap: 10px; }
+        .form-row .form-group { flex: 1; }
+        label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #5d4037; }
+        input, select, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ddd; box-sizing: border-box; font-size: 15px; outline: none; }
+        input:focus { border-color: var(--main); background: #fffcf9; }
+        
+        .btn-submit { background: var(--main); color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 5px; transition: 0.2s; }
+        .btn-submit:hover { background: var(--dark); }
+        .btn-submit:disabled { background: #ccc; cursor: not-allowed; }
+
+        hr { border: 0; border-top: 1px solid #eee; margin: 25px 0; }
+        
+        /* Danh sách */
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .badge { background: var(--dark); color: white; padding: 3px 12px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+        
+        .item { background: #fffcf4; padding: 15px; border-radius: 12px; margin-bottom: 12px; border-left: 5px solid var(--main); position: relative; border: 1px solid #f9ebe0; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .m-name { font-weight: bold; color: var(--dark); font-size: 17px; display: flex; align-items: center; gap: 6px; }
+        .tag-me { background: var(--success); color: white; font-size: 10px; padding: 2px 7px; border-radius: 8px; }
+        .m-time { font-size: 13px; color: var(--main); font-weight: bold; margin: 5px 0; }
+        .m-note { font-size: 13px; color: #7f8c8d; font-style: italic; }
+        
+        .btn-del { position: absolute; top: 12px; right: 12px; background: white; border: 1px solid #ffcccc; color: var(--error); padding: 5px 10px; font-size: 11px; width: auto; cursor: pointer; border-radius: 8px; }
+        .btn-del:hover { background: #fff1f1; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>🍻 ĐẠI HỘI CHIẾN HỮU</h1>
+    <p class="sub">Vui lòng nhập thông tin để chốt lịch nhậu!</p>
+    
+    <form id="beerForm">
+        <div class="form-group">
+            <label>Tên đại hiệp:</label>
+            <input type="text" id="name" placeholder="Ví dụ: Tuấn Bất Bại" required>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Ngày nhậu:</label>
+                <input type="date" id="date" required>
+            </div>
+            <div class="form-group">
+                <label>Giờ khai hỏa:</label>
+                <input type="time" id="time" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Tửu lượng:</label>
+            <select id="level">
+                <option>Sương sương (3-5 lon)</option>
+                <option>Bất bại (Thùng trở lên)</option>
+                <option>Chỉ phá mồi</option>
+                <option>Dễ gục (Cần người đưa về)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Ghi chú:</label>
+            <input type="text" id="note" placeholder="Ví dụ: Mang theo rượu quý...">
+        </div>
+        <button type="submit" id="btnSubmit" class="btn-submit">BÁO DANH NGAY</button>
+    </form>
+
+    <hr>
+    
+    <div class="list-header">
+        <h3 style="margin:0; font-size: 18px;">📋 Danh sách báo danh</h3>
+        <span class="badge" id="count">0</span>
+    </div>
+    <div id="memberList" style="text-align: center; color: #999; font-size: 14px;">Đang kết nối dữ liệu...</div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // Firebase Config (Dữ liệu của bạn)
+    const firebaseConfig = {
+        apiKey: "AIzaSyDtwQeujQNc9pP_HsGjd5iF51WAlv_OaBY",
+        authDomain: "chonngay-bc2ef.firebaseapp.com",
+        projectId: "chonngay-bc2ef",
+        storageBucket: "chonngay-bc2ef.firebasestorage.app",
+        messagingSenderId: "326020235650",
+        appId: "1:326020235650:web:17b0f32a3ebc0a28fd4f9b",
+        measurementId: "G-NJ0959QNGS"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const colRef = collection(db, "danh_sach_nhau");
+
+    // Tạo ID máy để phân quyền xóa
+    let myId = localStorage.getItem('nhau_user_id');
+    if (!myId) {
+        myId = 'u_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('nhau_user_id', myId);
+    }
+
+    const form = document.getElementById('beerForm');
+    const btnSubmit = document.getElementById('btnSubmit');
+
+    // 1. Gửi dữ liệu & Reset Form
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        btnSubmit.disabled = true;
+        btnSubmit.innerText = "Đang lưu...";
+
+        const data = {
+            name: document.getElementById('name').value.trim(),
+            date: document.getElementById('date').value,
+            time: document.getElementById('time').value,
+            level: document.getElementById('level').value,
+            note: document.getElementById('note').value.trim(),
+            ownerId: myId,
+            createdAt: new Date()
+        };
+
+        try {
+            await addDoc(colRef, data);
+            form.reset(); // Làm mới các ô nhập liệu ngay lập tức
+            console.log("Đã gửi thành công");
+        } catch (err) {
+            alert("Lỗi: Hãy kiểm tra tab Rules trong Firebase và sửa thành 'true'!");
+            console.error(err);
+        } finally {
+            btnSubmit.disabled = false;
+            btnSubmit.innerText = "BÁO DANH NGAY";
+        }
+    });
+
+    // 2. Hiển thị Real-time
+    const q = query(colRef, orderBy("createdAt", "desc"));
+    onSnapshot(q, (snapshot) => {
+        const listDiv = document.getElementById('memberList');
+        const countSpan = document.getElementById('count');
+        listDiv.innerHTML = "";
+        countSpan.innerText = snapshot.size;
+
+        if (snapshot.empty) {
+            listDiv.innerHTML = "Chưa có ai báo danh. Hãy là người đầu tiên!";
+            return;
+        }
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const docId = docSnap.id;
+            const isMe = data.ownerId === myId;
+            const displayDate = data.date.split('-').reverse().join('/');
+
+            const div = document.createElement('div');
+            div.className = "item";
+            div.innerHTML = `
+                <div class="m-name">${data.name} ${isMe ? '<span class="tag-me">Bạn</span>' : ''}</div>
+                <div class="m-time">⏰ ${data.time} - Ngày ${displayDate}</div>
+                <div style="font-size:14px; color:#555;">🍺 Đô: ${data.level}</div>
+                <div class="m-note">"${data.note || 'Sẵn sàng chiến!'}"</div>
+                ${isMe ? `<button class="btn-del" onclick="xoaKeo('${docId}')">Hủy/Sửa</button>` : ''}
+            `;
+            listDiv.appendChild(div);
+        });
+    }, (error) => {
+        listDiv.innerHTML = "Lỗi kết nối hoặc quyền truy cập bị từ chối!";
+    });
+
+    // 3. Hàm xóa
+    window.xoaKeo = async (id) => {
+        if(confirm("Bạn muốn hủy báo danh này?")) {
+            try {
+                await deleteDoc(doc(db, "danh_sach_nhau", id));
+            } catch (err) {
+                alert("Không thể xóa lúc này!");
+            }
+        }
+    };
+</script>
+</body>
+</html>
